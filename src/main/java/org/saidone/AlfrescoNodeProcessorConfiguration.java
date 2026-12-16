@@ -21,6 +21,7 @@ package org.saidone;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import lombok.val;
 import org.saidone.component.BaseComponent;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -28,6 +29,8 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.LinkedList;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -47,6 +50,25 @@ public class AlfrescoNodeProcessorConfiguration extends BaseComponent {
     @Bean
     public LinkedBlockingQueue<String> queue() {
         return new LinkedBlockingQueue<>(queueSize);
+    }
+
+    /**
+     * Executor for the long-running tasks (collectors, processors, stats logger).
+     * <p>
+     * These tasks block for a long time, so they must not run on the
+     * {@code ForkJoinPool.commonPool()} used by default by
+     * {@link CompletableFuture#runAsync(Runnable)}: its size depends on the
+     * available CPUs and on a container with few cores the tasks would starve
+     * each other (e.g. the collector never starting). One thread per task.
+     */
+    @Bean(destroyMethod = "shutdownNow")
+    public ExecutorService taskExecutor() {
+        val counter = new AtomicInteger();
+        return Executors.newCachedThreadPool(r -> {
+            val thread = new Thread(r, String.format("anp-task-%d", counter.getAndIncrement()));
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     /**

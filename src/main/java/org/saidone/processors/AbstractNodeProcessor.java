@@ -30,6 +30,7 @@ import org.springframework.beans.factory.annotation.Value;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -51,6 +52,9 @@ public abstract class AbstractNodeProcessor extends BaseComponent implements Nod
 
     @Autowired
     private AtomicInteger processedNodesCounter;
+
+    @Autowired
+    private ExecutorService taskExecutor;
 
     @Autowired
     protected NodesApi nodesApi;
@@ -105,7 +109,7 @@ public abstract class AbstractNodeProcessor extends BaseComponent implements Nod
                     }
                 }
             }
-        });
+        }, taskExecutor);
     }
 
     /**

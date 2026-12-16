@@ -25,6 +25,7 @@ import org.saidone.model.config.CollectorConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /**
@@ -37,6 +38,9 @@ public abstract class AbstractNodeCollector extends BaseComponent implements Nod
     @Autowired
     LinkedBlockingQueue<String> queue;
 
+    @Autowired
+    private ExecutorService taskExecutor;
+
     /**
      * Collects nodes asynchronously by delegating to
      * {@link #collectNodes(CollectorConfig)}.
@@ -47,7 +51,10 @@ public abstract class AbstractNodeCollector extends BaseComponent implements Nod
     @SneakyThrows
     @Override
     public CompletableFuture<Void> collect(CollectorConfig config) {
-        return CompletableFuture.runAsync(() -> collectNodes(config));
+        return CompletableFuture.runAsync(() -> {
+            log.info("collector {} started", getClass().getSimpleName());
+            collectNodes(config);
+        }, taskExecutor);
     }
 
 }

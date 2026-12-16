@@ -27,6 +27,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -44,6 +45,9 @@ public class StatsLoggerService extends BaseComponent {
 
     @Autowired
     private AtomicInteger processedNodesCounter;
+
+    @Autowired
+    private ExecutorService taskExecutor;
 
     @Value("${application.stats-service.print-interval}")
     private int printInterval;
@@ -65,7 +69,7 @@ public class StatsLoggerService extends BaseComponent {
                     throw new RuntimeException(e);
                 }
             }
-        });
+        }, taskExecutor);
     }
 
 }
