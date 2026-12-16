@@ -18,7 +18,6 @@
 
 package org.saidone.collectors;
 
-import lombok.Cleanup;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -95,7 +95,6 @@ public class QueryNodeCollector extends AbstractNodeCollector {
     @Value("${application.collector-watchdog-seconds:60}")
     private int watchdogSeconds;
 
-    private volatile Thread collectorThread;
     private volatile long lastProgressMillis;
     private volatile String lastActivity = "starting";
 
@@ -108,25 +107,15 @@ public class QueryNodeCollector extends AbstractNodeCollector {
      * Periodically logs the stack trace of the collector thread when it makes no
      * progress, so that a hang can be diagnosed from the application log alone.
      */
-    private void startWatchdog() {
-        @Cleanup val watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
-            val t = new Thread(r, "query-collector-watchdog");
-            t.setDaemon(true);
-            return t;
-        });
+    private void startWatchdog(ScheduledExecutorService watchdog, Thread collectorThread) {
         watchdog.scheduleAtFixedRate(() -> {
-            val thread = collectorThread;
-            if (thread == null) {
-                watchdog.shutdown();
-                return;
-            }
             val idleSeconds = (System.currentTimeMillis() - lastProgressMillis) / 1000;
             if (idleSeconds >= watchdogSeconds) {
-                val stack = Arrays.stream(thread.getStackTrace())
+                val stack = Arrays.stream(collectorThread.getStackTrace())
                         .map(e -> String.format("\tat %s", e))
                         .collect(Collectors.joining("\n"));
                 log.warn("collector stuck for {}s while {}, thread {} state {}:\n{}",
-                        idleSeconds, lastActivity, thread.getName(), thread.getState(), stack);
+                        idleSeconds, lastActivity, collectorThread.getName(), collectorThread.getState(), stack);
             }
         }, watchdogSeconds, watchdogSeconds, TimeUnit.SECONDS);
     }
@@ -160,10 +149,14 @@ public class QueryNodeCollector extends AbstractNodeCollector {
      * results.
      */
     private Void doQuery(CollectorConfig config) {
-        collectorThread = Thread.currentThread();
-        progress("starting");
-        startWatchdog();
+        val watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
+            val thread = new Thread(r, "query-collector-watchdog");
+            thread.setDaemon(true);
+            return thread;
+        });
         try {
+            progress("starting");
+            startWatchdog(watchdog, Thread.currentThread());
             val query = (String) config.getArg("query");
             log.info("query collector started --> base path: {}, batch size: {}, query: {}", alfrescoBasePath, batchSize, query);
             String lastCreated = null;
@@ -221,7 +214,7 @@ public class QueryNodeCollector extends AbstractNodeCollector {
             // Throwable: an Error (e.g. NoClassDefFoundError) would otherwise vanish in the executor
             log.error("query failed", e);
         } finally {
-            collectorThread = null;
+            watchdog.shutdownNow();
         }
         return null;
     }
