@@ -90,7 +90,7 @@ public class QueryNodeCollector extends AbstractNodeCollector {
 
     /**
      * Seconds without progress after which the watchdog logs where the
-     * collector thread is stuck.
+     * collector thread is stuck. Non-positive values disable the watchdog.
      */
     @Value("${application.collector-watchdog-seconds:60}")
     private int watchdogSeconds;
@@ -149,14 +149,16 @@ public class QueryNodeCollector extends AbstractNodeCollector {
      * results.
      */
     private Void doQuery(CollectorConfig config) {
-        val watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
+        val watchdog = watchdogSeconds > 0 ? Executors.newSingleThreadScheduledExecutor(r -> {
             val thread = new Thread(r, "query-collector-watchdog");
             thread.setDaemon(true);
             return thread;
-        });
+        }) : null;
         try {
             progress("starting");
-            startWatchdog(watchdog, Thread.currentThread());
+            if (watchdog != null) {
+                startWatchdog(watchdog, Thread.currentThread());
+            }
             val query = (String) config.getArg("query");
             log.info("query collector started --> base path: {}, batch size: {}, query: {}", alfrescoBasePath, batchSize, query);
             String lastCreated = null;
@@ -214,7 +216,9 @@ public class QueryNodeCollector extends AbstractNodeCollector {
             // Throwable: an Error (e.g. NoClassDefFoundError) would otherwise vanish in the executor
             log.error("query failed", e);
         } finally {
-            watchdog.shutdownNow();
+            if (watchdog != null) {
+                watchdog.shutdownNow();
+            }
         }
         return null;
     }
