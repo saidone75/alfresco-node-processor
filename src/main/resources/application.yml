@@ -19,6 +19,7 @@ application:
   consumer-threads: ${CONSUMER_THREADS:4}
   consumer-timeout: ${CONSUMER_TIMEOUT:5000}
   checkpoint-file: ${CHECKPOINT_FILE:}
+  collector-watchdog-seconds: ${COLLECTOR_WATCHDOG_SECONDS:60}
   rate-limit-ms: ${RATE_LIMIT_MS:0}
   read-only: ${READ_ONLY:true}
   stats-service:

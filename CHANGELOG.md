@@ -7,7 +7,7 @@
 - `DbTreeCollector` traverses an Alfresco folder hierarchy from a root node UUID using a recursive PostgreSQL query and a read-only JDBC connection.
 - `TrashcanNodeCollector` collects deleted node IDs. `TrashcanNodeProcessor` permanently deletes them by default (`op: delete`) or restores them to their original location (`op: restore`).
 - `QueryNodeCollector` can resume an interrupted run from a file configured through `CHECKPOINT_FILE` or `application.checkpoint-file`. The checkpoint must match the collector configuration. Some nodes may be processed again after an interruption.
-- The query collector logs a thread stack trace after a configurable period without progress (`application.collector-watchdog-seconds`, 60 seconds by default).
+- The query collector logs a thread stack trace after a configurable period without progress (`application.collector-watchdog-seconds` or `COLLECTOR_WATCHDOG_SECONDS`, 60 seconds by default). Set it to `0` to disable the watchdog.
 
 ### Changed
 
